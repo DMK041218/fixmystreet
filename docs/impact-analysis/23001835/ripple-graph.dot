@@ -1,0 +1,38 @@
+digraph ripple {
+  rankdir=LR; nodesep=0.25; ranksep=1.1; fontname="Helvetica";
+  label="Ripple Effect Showing Affected Components: CR \"Show how long a report has been open\"\nNode numbers match the CIS table (B3). Red = origin of change (SIS), blue = affected component, dashed = likely false positive. Arrows show change propagation."; labelloc=t; fontsize=12;
+  node [shape=circle, style=filled, fontname="Helvetica", fontsize=11, width=0.55, fixedsize=true, color="#5b9bbf", fillcolor="#87ceeb"];
+  edge [color="#808080", arrowsize=0.7];
+  subgraph cluster_sis { label="SIS"; style=rounded; color="#cccccc"; fontsize=10; 1 [fillcolor="#ff0000", color="#cc0000", fontcolor=white]; 2 [fillcolor="#ff0000", color="#cc0000", fontcolor=white]; 3 [fillcolor="#ff0000", color="#cc0000", fontcolor=white]; }
+  subgraph cluster_l1 { label="Level 1"; style=rounded; color="#cccccc"; fontsize=10; 4; 5; 6; 7; 8; 9; 10; 11; 12; 13; 19 [style="filled,dashed", fillcolor=white, color="#808080"]; 20 [style="filled,dashed", fillcolor=white, color="#808080"]; }
+  subgraph cluster_l2 { label="Level 2"; style=rounded; color="#cccccc"; fontsize=10; 14; 15; 16; 17; 18; }
+  1 -> 5; 1 -> 7; 1 -> 8; 1 -> 9; 1 -> 13; 1 -> 19 [style=dashed]; 1 -> 20 [style=dashed];
+  2 -> 10; 2 -> 6; 2 -> 12;
+  3 -> 4; 3 -> 10; 3 -> 11;
+  7 -> 16; 8 -> 17; 10 -> 14; 10 -> 15; 11 -> 18; 14 -> 18 [constraint=false];
+  key [shape=plaintext, fixedsize=false, style="", fontsize=9, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="3">
+<TR><TD BGCOLOR="#eeeeee"><B>#</B></TD><TD BGCOLOR="#eeeeee" ALIGN="LEFT"><B>Component</B></TD><TD BGCOLOR="#eeeeee" ALIGN="LEFT"><B>Dependency</B></TD></TR>
+<TR><TD>1</TD><TD ALIGN="LEFT">DB/Result/Problem.pm (days_open, resolved_date)</TD><TD ALIGN="LEFT">SIS</TD></TR>
+<TR><TD>2</TD><TD ALIGN="LEFT">report/_item_small.html</TD><TD ALIGN="LEFT">SIS</TD></TR>
+<TR><TD>3</TD><TD ALIGN="LEFT">report/_report_meta_info.html</TD><TD ALIGN="LEFT">SIS</TD></TR>
+<TR><TD>4</TD><TD ALIGN="LEFT">fixmystreet.com/report/_report_meta_info.html</TD><TD ALIGN="LEFT">override, co-change</TD></TR>
+<TR><TD>5</TD><TD ALIGN="LEFT">t/app/model/problem.t</TD><TD ALIGN="LEFT">co-change</TD></TR>
+<TR><TD>6</TD><TD ALIGN="LEFT">locale/*.po</TD><TD ALIGN="LEFT">configuration</TD></TR>
+<TR><TD>7</TD><TD ALIGN="LEFT">DB/ResultSet/State.pm</TD><TD ALIGN="LEFT">call</TD></TR>
+<TR><TD>8</TD><TD ALIGN="LEFT">DB/Result/Comment.pm</TD><TD ALIGN="LEFT">data</TD></TR>
+<TR><TD>9</TD><TD ALIGN="LEFT">DB/Result/Questionnaire.pm</TD><TD ALIGN="LEFT">data</TD></TR>
+<TR><TD>10</TD><TD ALIGN="LEFT">report/_item.html, _item_expandable.html</TD><TD ALIGN="LEFT">template include</TD></TR>
+<TR><TD>11</TD><TD ALIGN="LEFT">report/_main.html</TD><TD ALIGN="LEFT">template include</TD></TR>
+<TR><TD>12</TD><TD ALIGN="LEFT">Cobrand/Default.pm display_days_ago_threshold</TD><TD ALIGN="LEFT">configuration</TD></TR>
+<TR><TD>13</TD><TD ALIGN="LEFT">TIME_ZONE in conf/general.yml</TD><TD ALIGN="LEFT">configuration</TD></TR>
+<TR><TD>14</TD><TD ALIGN="LEFT">11 templates including report/_item.html</TD><TD ALIGN="LEFT">template include</TD></TR>
+<TR><TD>15</TD><TD ALIGN="LEFT">report/duplicate-no-updates.html</TD><TD ALIGN="LEFT">template include</TD></TR>
+<TR><TD>16</TD><TD ALIGN="LEFT">Admin/States.pm (state table)</TD><TD ALIGN="LEFT">data</TD></TR>
+<TR><TD>17</TD><TD ALIGN="LEFT">Dashboard.pm generate_csv()</TD><TD ALIGN="LEFT">semantic clone</TD></TR>
+<TR><TD>18</TD><TD ALIGN="LEFT">report_display.t, reports.t, around.t, my.t</TD><TD ALIGN="LEFT">tests</TD></TR>
+<TR><TD>19</TD><TD ALIGN="LEFT">Cobrand/Default.pm report_age (FP)</TD><TD ALIGN="LEFT">keyword only</TD></TR>
+<TR><TD>20</TD><TD ALIGN="LEFT">Controller/Report/New.pm (FP)</TD><TD ALIGN="LEFT">co-change noise</TD></TR>
+</TABLE>>];
+  { rank=sink; key; }
+  18 -> key [style=invis];
+}
