@@ -1,0 +1,78 @@
+// Ripple graph for CR: lock an account for 15 minutes after 5 failed password sign-ins.
+// Render: dot -Tpng -Gdpi=150 04-ripple-graph.dot -o 04-ripple-graph.png
+// Arrows go from a changed item to the item that depends on it. IDs match the CIS table.
+digraph ripple {
+  graph [rankdir=LR, fontname="Helvetica", fontsize=18, nodesep=0.3, ranksep=1.1,
+         label="Ripple effect: lock account after 5 failed sign-ins", labelloc=t];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=13, penwidth=1.2, margin="0.18,0.08"];
+  edge  [arrowsize=0.8, penwidth=1.3];
+
+  subgraph cluster_0 {
+    label="Level 0 - SIS (change)"; style="rounded,filled"; fillcolor="#fdecea"; color="#c0392b"; fontsize=15;
+    S2 [label="S2-S3  User model +\nusers table (new columns)", fillcolor="#f5b7b1"];
+    S1 [label="S1  Auth::sign_in", fillcolor="#f5b7b1"];
+    S4 [label="S4  sign-in error message\n(_username_error.html)", fillcolor="#f5b7b1"];
+  }
+
+  subgraph cluster_1 {
+    label="Level 1"; style="rounded,filled"; fillcolor="#fef5e7"; color="#d35400"; fontsize=15;
+    A1 [label="A1  /auth sign-in page", fillcolor="#fad7a0"];
+    A2 [label="A2  /auth/ajax/sign_in", fillcolor="#fad7a0"];
+    A3 [label="A3  New report: process_user", fillcolor="#fad7a0"];
+    A4 [label="A4  Update: process_user", fillcolor="#fad7a0"];
+    A5 [label="A5  Email/SMS code sign-in", fillcolor="#fad7a0"];
+    A6 [label="A6  2FA check", fillcolor="#fad7a0"];
+    A7 [label="A7-A8  sign-in page template\n+ translations", fillcolor="#fad7a0"];
+    A9 [label="A9-A10  auth tests\n+ test helper", fillcolor="#fad7a0"];
+  }
+
+  subgraph cluster_2 {
+    label="Level 2"; style="rounded,filled"; fillcolor="#fcf9e8"; color="#b7950b"; fontsize=15;
+    B1 [label="B1-B2  /report/new pages", fillcolor="#f9e79f"];
+    B3 [label="B3  /report/update", fillcolor="#f9e79f"];
+    B5 [label="B5-B6  password box on\nreport forms (base + baiki)", fillcolor="#f9e79f"];
+    B7 [label="B7  2FA code form", fillcolor="#f9e79f"];
+    B8 [label="B8  report tests", fillcolor="#f9e79f"];
+    B4 [label="B4  Contact enquiry\n(false positive)", fillcolor="#eeeeee", style="rounded,filled,dashed", fontcolor="#777777"];
+  }
+
+  subgraph cluster_dis {
+    label="Missed by the tools (possible DIS)"; style="rounded,dashed"; color="#2e86c1"; fontsize=15;
+    D1 [label="bin/update-schema", fillcolor="#d6eaf8", style="rounded,filled,dotted"];
+    D2 [label="Zurich sign-in template", fillcolor="#d6eaf8", style="rounded,filled,dotted"];
+    D4 [label="TIME_ZONE setting", fillcolor="#d6eaf8", style="rounded,filled,dotted"];
+    D3 [label="External apps", fillcolor="#d6eaf8", style="rounded,filled,dotted"];
+  }
+
+  // call = black solid, data = blue dashed, config = purple dotted, co-change = grey
+  S2 -> S1 [color="#2e86c1", style=dashed];
+  S1 -> S4 [color="#2e86c1", style=dashed];
+
+  S1 -> A1; S1 -> A2; S1 -> A3; S1 -> A4;
+  S2 -> A5 [color="#2e86c1", style=dashed];
+  S1 -> A6 [color="#8e44ad", style=dotted, penwidth=2];
+  S4 -> A7 [color="#2e86c1", style=dashed];
+  S1 -> A9 [color="#999999"];
+
+  A3 -> B1; A4 -> B3;
+  A3 -> B5 [color="#2e86c1", style=dashed];
+  A4 -> B5 [color="#2e86c1", style=dashed];
+  A6 -> B7 [color="#2e86c1", style=dashed];
+  A9 -> B8 [color="#999999"];
+  A3 -> B4 [color="#bbbbbb"];
+
+  S2 -> D1 [color="#8e44ad", style=dotted, penwidth=2];
+  S4 -> D2 [color="#2e86c1", style=dashed];
+  S4 -> D4 [color="#8e44ad", style=dotted, penwidth=2];
+  A2 -> D3;
+
+  legend [shape=plaintext, style="", fontsize=12, label=<
+    <TABLE BORDER="1" COLOR="#aaaaaa" CELLBORDER="0" CELLSPACING="3" CELLPADDING="2">
+      <TR><TD ALIGN="LEFT"><B>Legend</B></TD></TR>
+      <TR><TD ALIGN="LEFT">black arrow = call</TD></TR>
+      <TR><TD ALIGN="LEFT"><FONT COLOR="#2e86c1">blue dashed = data</FONT></TD></TR>
+      <TR><TD ALIGN="LEFT"><FONT COLOR="#8e44ad">purple dotted = configuration</FONT></TD></TR>
+      <TR><TD ALIGN="LEFT"><FONT COLOR="#888888">grey = co-change (git history)</FONT></TD></TR>
+      <TR><TD ALIGN="LEFT">grey dashed box = false positive</TD></TR>
+    </TABLE>>];
+}
