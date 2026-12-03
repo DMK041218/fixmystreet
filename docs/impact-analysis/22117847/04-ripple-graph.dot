@@ -1,108 +1,78 @@
-// Ripple-effect graph for CR: lock an account for 15 minutes after five failed password sign-ins.
+// Ripple graph for CR: lock an account for 15 minutes after 5 failed password sign-ins.
 // Render: dot -Tpng -Gdpi=150 04-ripple-graph.dot -o 04-ripple-graph.png
-// Arrows point in the direction the impact spreads (from the changed item to the item that depends on it).
+// Arrows go from a changed item to the item that depends on it. IDs match the CIS table.
 digraph ripple {
-  graph [rankdir=LR, fontname="Helvetica", fontsize=20, nodesep=0.25, ranksep=0.9, splines=true,
-         label="Ripple effect of CR \"Lock account for 15 min after 5 failed sign-ins\" (FixMyStreet @ 8788bc8ab)\nArrows: impact flows from the changed component to the component that depends on it", labelloc=t];
-  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=12, penwidth=1.2];
-  edge  [fontname="Helvetica", fontsize=10, color="#444444"];
+  graph [rankdir=LR, fontname="Helvetica", fontsize=18, nodesep=0.3, ranksep=1.1,
+         label="Ripple effect: lock account after 5 failed sign-ins", labelloc=t];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=13, penwidth=1.2, margin="0.18,0.08"];
+  edge  [arrowsize=0.8, penwidth=1.3];
 
-  subgraph cluster_sis {
-    label="Level 0: Starting Impact Set (modify)"; style="rounded,filled"; fillcolor="#fde2e2"; color="#c0392b"; fontsize=14;
-    S1 [label="Auth::sign_in\nperllib/.../Controller/Auth.pm:84", fillcolor="#f5b7b1"];
-    S2 [label="DB::Result::User\nnew columns + is_locked()\nperllib/.../DB/Result/User.pm", fillcolor="#f5b7b1"];
-    S3 [label="users table\ndb/schema.sql + schema_0068 migration", fillcolor="#f5b7b1", shape=cylinder, style=filled];
-    S4 [label="auth/_username_error.html\n(new 'locked' message)", fillcolor="#f5b7b1"];
+  subgraph cluster_0 {
+    label="Level 0 - SIS (change)"; style="rounded,filled"; fillcolor="#fdecea"; color="#c0392b"; fontsize=15;
+    S2 [label="S2-S3  User model +\nusers table (new columns)", fillcolor="#f5b7b1"];
+    S1 [label="S1  Auth::sign_in", fillcolor="#f5b7b1"];
+    S4 [label="S4  sign-in error message\n(_username_error.html)", fillcolor="#f5b7b1"];
   }
 
-  subgraph cluster_l1 {
-    label="Level 1: depends directly on the SIS"; style="rounded,filled"; fillcolor="#fdebd0"; color="#d35400"; fontsize=14;
-    A1 [label="Auth::general  [/auth]\nAuth.pm:52  (retest)", fillcolor="#fad7a0"];
-    A2 [label="Auth::ajax_sign_in  [/auth/ajax/sign_in]\nAuth.pm:438  (modify)", fillcolor="#fad7a0"];
-    A3 [label="Report::New::process_user\nNew.pm:865  (modify)", fillcolor="#fad7a0"];
-    A4 [label="Report::Update::process_user\nUpdate.pm:145  (modify)", fillcolor="#fad7a0"];
-    A5 [label="Auth::process_login  [AI]\nAuth.pm:237  (modify: reset counter)", fillcolor="#fad7a0"];
-    A6 [label="Credential::2FA + App.pm realm  [AI]\n(retest)", fillcolor="#fad7a0"];
-    A7 [label="auth/general.html (base)\n(retest)", fillcolor="#fad7a0"];
-    A8 [label="locale/*/FixMyStreet.po (incl. ms_MY)\n(modify)", fillcolor="#fad7a0"];
-    A9 [label="t/app/controller/auth.t\n(modify: new tests)", fillcolor="#fad7a0"];
-    A10 [label="FixMyStreet::TestMech log_in_ok\n(retest)", fillcolor="#fad7a0"];
+  subgraph cluster_1 {
+    label="Level 1"; style="rounded,filled"; fillcolor="#fef5e7"; color="#d35400"; fontsize=15;
+    A1 [label="A1  /auth sign-in page", fillcolor="#fad7a0"];
+    A2 [label="A2  /auth/ajax/sign_in", fillcolor="#fad7a0"];
+    A3 [label="A3  New report: process_user", fillcolor="#fad7a0"];
+    A4 [label="A4  Update: process_user", fillcolor="#fad7a0"];
+    A5 [label="A5  Email/SMS code sign-in", fillcolor="#fad7a0"];
+    A6 [label="A6  2FA check", fillcolor="#fad7a0"];
+    A7 [label="A7-A8  sign-in page template\n+ translations", fillcolor="#fad7a0"];
+    A9 [label="A9-A10  auth tests\n+ test helper", fillcolor="#fad7a0"];
   }
 
-  subgraph cluster_l2 {
-    label="Level 2: depends on a level-1 item"; style="rounded,filled"; fillcolor="#fcf3cf"; color="#b7950b"; fontsize=14;
-    B1 [label="Report::New::report_new  [/report/new]\nNew.pm:115  (retest)", fillcolor="#f9e79f"];
-    B2 [label="Report::New::report_new_ajax  [/report/new/mobile]\nNew.pm:147  (retest)", fillcolor="#f9e79f"];
-    B3 [label="Report::Update::report_update  [/report/update]\nUpdate.pm:31  (retest)", fillcolor="#f9e79f"];
-    B4 [label="Contact::Enquiry::submit\nEnquiry.pm:56  FALSE POSITIVE", fillcolor="#eeeeee", style="rounded,filled,dashed", fontcolor="#666666"];
-    B5 [label="report/form/user_loggedout_password.html\n(retest)", fillcolor="#f9e79f"];
-    B6 [label="baiki: report/new/fill_in_details_form.html\n+ report/update-form.html  (retest)", fillcolor="#f9e79f"];
-    B7 [label="auth/2faform.html\n(retest)", fillcolor="#f9e79f"];
-    B8 [label="report_new.t, report_updates.t,\nauth_phone.t  (retest)", fillcolor="#f9e79f"];
-  }
-
-  subgraph cluster_l3 {
-    label="Level 3"; style="rounded,filled"; fillcolor="#f2f3f4"; color="#7f8c8d"; fontsize=14;
-    C1 [label="Report::New / Report::Update\n::oauth_callback  FALSE POSITIVE", fillcolor="#eeeeee", style="rounded,filled,dashed", fontcolor="#666666"];
+  subgraph cluster_2 {
+    label="Level 2"; style="rounded,filled"; fillcolor="#fcf9e8"; color="#b7950b"; fontsize=15;
+    B1 [label="B1-B2  /report/new pages", fillcolor="#f9e79f"];
+    B3 [label="B3  /report/update", fillcolor="#f9e79f"];
+    B5 [label="B5-B6  password box on\nreport forms (base + baiki)", fillcolor="#f9e79f"];
+    B7 [label="B7  2FA code form", fillcolor="#f9e79f"];
+    B8 [label="B8  report tests", fillcolor="#f9e79f"];
+    B4 [label="B4  Contact enquiry\n(false positive)", fillcolor="#eeeeee", style="rounded,filled,dashed", fontcolor="#777777"];
   }
 
   subgraph cluster_dis {
-    label="Possible Discovered Impact Set (missed by the tools)"; style="rounded,dashed"; color="#2e86c1"; fontsize=14;
-    D1 [label="bin/update-schema get_db_version()\n[AI]", fillcolor="#d6eaf8", style="rounded,filled,dotted"];
-    D2 [label="zurich/auth/general.html\n(cobrand template override)  [AI]", fillcolor="#d6eaf8", style="rounded,filled,dotted"];
-    D3 [label="External app clients of\n/auth/ajax/sign_in  [AI]", fillcolor="#d6eaf8", style="rounded,filled,dotted"];
+    label="Missed by the tools (possible DIS)"; style="rounded,dashed"; color="#2e86c1"; fontsize=15;
+    D1 [label="bin/update-schema", fillcolor="#d6eaf8", style="rounded,filled,dotted"];
+    D2 [label="Zurich sign-in template", fillcolor="#d6eaf8", style="rounded,filled,dotted"];
+    D4 [label="TIME_ZONE setting", fillcolor="#d6eaf8", style="rounded,filled,dotted"];
+    D3 [label="External apps", fillcolor="#d6eaf8", style="rounded,filled,dotted"];
   }
 
-  // Inside the SIS
-  S3 -> S2 [label="data", style=dashed];
-  S2 -> S1 [label="data", style=dashed];
-  S1 -> S4 [label="data\n(stash sign_in_error)", style=dashed];
+  // call = black solid, data = blue dashed, config = purple dotted, co-change = grey
+  S2 -> S1 [color="#2e86c1", style=dashed];
+  S1 -> S4 [color="#2e86c1", style=dashed];
 
-  // Level 1
-  S1 -> A1 [label="call"];
-  S1 -> A2 [label="call"];
-  S1 -> A3 [label="call"];
-  S1 -> A4 [label="call"];
-  S2 -> A5 [label="data (users row)", style=dashed];
-  S1 -> A6 [label="config\n(MultiFactor realm)", style=dotted];
-  S4 -> A7 [label="data (INCLUDE)", style=dashed];
-  S4 -> A8 [label="data (loc string)", style=dashed];
-  S1 -> A9 [label="co-change x18", style=dashed, color="#888888"];
-  S1 -> A10 [label="co-change x7", style=dashed, color="#888888"];
+  S1 -> A1; S1 -> A2; S1 -> A3; S1 -> A4;
+  S2 -> A5 [color="#2e86c1", style=dashed];
+  S1 -> A6 [color="#8e44ad", style=dotted, penwidth=2];
+  S4 -> A7 [color="#2e86c1", style=dashed];
+  S1 -> A9 [color="#999999"];
 
-  // Level 2
-  A3 -> B1 [label="call"];
-  A3 -> B2 [label="call"];
-  A4 -> B3 [label="call"];
-  A3 -> B4 [label="call", color="#999999"];
-  A3 -> B5 [label="data (field_errors.password)", style=dashed];
-  A4 -> B5 [label="data", style=dashed];
-  A3 -> B6 [label="data", style=dashed];
-  A4 -> B6 [label="data", style=dashed];
-  A6 -> B7 [label="data (re-posts password)", style=dashed];
-  A10 -> B8 [label="call", color="#888888"];
+  A3 -> B1; A4 -> B3;
+  A3 -> B5 [color="#2e86c1", style=dashed];
+  A4 -> B5 [color="#2e86c1", style=dashed];
+  A6 -> B7 [color="#2e86c1", style=dashed];
+  A9 -> B8 [color="#999999"];
+  A3 -> B4 [color="#bbbbbb"];
 
-  // Level 3
-  B1 -> C1 [label="call (detach)", color="#999999"];
-  B3 -> C1 [label="call (detach)", color="#999999"];
+  S2 -> D1 [color="#8e44ad", style=dotted, penwidth=2];
+  S4 -> D2 [color="#2e86c1", style=dashed];
+  S4 -> D4 [color="#8e44ad", style=dotted, penwidth=2];
+  A2 -> D3;
 
-  // DIS
-  S3 -> D1 [label="config", style=dotted, color="#2e86c1"];
-  S4 -> D2 [label="data (INCLUDE)", style=dotted, color="#2e86c1"];
-  A2 -> D3 [label="call (HTTP/JSON)", style=dotted, color="#2e86c1"];
-
-  // Legend
-  subgraph cluster_legend {
-    label="Legend"; style="rounded"; color="#aaaaaa"; fontsize=12;
-    l1 [shape=plaintext, style="", label=<
-      <TABLE BORDER="0" CELLSPACING="2">
-        <TR><TD ALIGN="LEFT">solid arrow = call dependency</TD></TR>
-        <TR><TD ALIGN="LEFT">dashed arrow = data dependency</TD></TR>
-        <TR><TD ALIGN="LEFT">dotted arrow = configuration dependency</TD></TR>
-        <TR><TD ALIGN="LEFT">grey dashed arrow = co-change (git history)</TD></TR>
-        <TR><TD ALIGN="LEFT">grey dashed box = likely false positive</TD></TR>
-        <TR><TD ALIGN="LEFT">blue dotted box = possible DIS</TD></TR>
-        <TR><TD ALIGN="LEFT">[AI] = suggested by AI assistant, verified in code</TD></TR>
-      </TABLE>>];
-  }
+  legend [shape=plaintext, style="", fontsize=12, label=<
+    <TABLE BORDER="1" COLOR="#aaaaaa" CELLBORDER="0" CELLSPACING="3" CELLPADDING="2">
+      <TR><TD ALIGN="LEFT"><B>Legend</B></TD></TR>
+      <TR><TD ALIGN="LEFT">black arrow = call</TD></TR>
+      <TR><TD ALIGN="LEFT"><FONT COLOR="#2e86c1">blue dashed = data</FONT></TD></TR>
+      <TR><TD ALIGN="LEFT"><FONT COLOR="#8e44ad">purple dotted = configuration</FONT></TD></TR>
+      <TR><TD ALIGN="LEFT"><FONT COLOR="#888888">grey = co-change (git history)</FONT></TD></TR>
+      <TR><TD ALIGN="LEFT">grey dashed box = false positive</TD></TR>
+    </TABLE>>];
 }
