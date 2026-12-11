@@ -29,7 +29,7 @@ Impact analysis happens in the **Analysis** phase of IEEE 1219, which ISO/IEC 14
 | **CIS** (Candidate Impact Set) | The SIS plus everything that depends on it, found by following calls, data and history outward. These are the items that *might* be affected. | The SIS plus `Cobrand/Default.pm::report_check_for_errors`, `DB/Result/User.pm` (`problems`, permission methods), the `problem` table's `user_id`/`created` columns, `report_new`, `report_new_ajax`, `Contact/Enquiry.pm`, `Report/Update.pm`, and the related test files (full table in B3). |
 | **AIS** (Actual Impact Set) | What really ends up changed once the change is implemented. You only know it for sure after the work is done. | Expected: `Baiki.pm`, `ResultSet/Problem.pm`, the Baiki form template, the `.po` file, and new tests in `t/`. `New.pm` may drop out (see B4). |
 | **FPIS** (False Positive Impact Set) | Items in the CIS that turn out not to be affected. The analysis over-estimated them. | `Controller/Report/Update.pm::check_for_errors`: it has the same name, but it validates *updates* on a separate code path. |
-| **DIS** (Discovered Impact Set) | Items that are affected but were missed by the CIS and only show up later, during implementation or testing. | Possible: `report_import` (`/import` endpoint) and Open311/email-created reports, which create reports *without* going through `check_for_errors`, so the limit could be bypassed. |
+| **DIS** (Discovered Impact Set) | Items that are affected but were missed by the CIS and only show up later, during implementation or testing. | Possible: `report_import` (the `/import` endpoint), which creates reports *without* going through `check_for_errors`, so the limit could be bypassed. |
 
 ### A4. Traceability versus dependency analysis
 
@@ -167,14 +167,15 @@ Items first suggested by the AI are marked **(AI)** in the CIS table and in B4.
 | `DB/Result/User.pm` (`problems`, `belongs_to_body`, `has_body_permission_to`) | Call + data (count + staff exemption) | 1 | Data dependency trace | Retest only |
 | `problem` table (`user_id`, `created`, `state`) | Data | 1 | Data dependency trace | Retest only |
 | `DB/Result/Problem.pm::check_for_errors` | Call (called by Default.pm) | 2 | git grep | Retest only |
-| `Report/New.pm::report_new` (line 117) | Call | 2 | git grep | Retest only |
-| `Report/New.pm::report_new_ajax` (line 150, mobile app) | Call | 2 | git grep | Retest only |
-| `Contact/Enquiry.pm::submit` (line 59) | Call + data (enquiries are Problem rows) | 2 | git grep | Retest only |
-| `Report/Update.pm::check_for_errors` | Name match only | 2 | git grep | Retest only (**likely false positive**) |
+| `Report/New.pm::report_new` (line 117) | Call (forwards directly to `check_for_errors`) | 1 | git grep | Retest only |
+| `Report/New.pm::report_new_ajax` (line 150, mobile app) | Call (forwards directly to `check_for_errors`) | 1 | git grep | Retest only |
+| `Contact/Enquiry.pm::submit` (line 59) | Call (forwards directly to `check_for_errors`) + data (enquiries are Problem rows) | 1 | git grep | Retest only |
+| `Report/Update.pm::check_for_errors` | Name match only | 1 | git grep | Retest only (**likely false positive**) |
 | `t/app/controller/report_new.t` | Co-change | 2 | git log | Modify (add rate-limit tests) |
 | `t/app/controller/report_new_mobile.t` | Co-change | 2 | git log | Retest only |
+| `t/app/controller/contact_enquiry.t` | Test of `Enquiry.pm::submit` | 2 | git ls-files `t/` | Retest only |
 | `web/js/validation_rules.js` | Configuration (client-side rules) | 1 | git grep `detail` | No change (JS can't count reports) |
-| `Report/New.pm::save_user_and_report` (line 1335) | Call (runs only after the check passes) | 2 | AI, verified with git grep **(AI)** | Retest only |
+| `Report/New.pm::save_user_and_report` (line 1335) | Call (called by `report_new` and `Enquiry.pm` after the check passes) | 2 | AI, verified with git grep **(AI)** | Retest only |
 | `Open311/GetServiceRequests.pm::create_problems` | Data (inserts Problem rows, bypasses the check) | 2 | AI, verified with git grep **(AI)** | Retest only (decide whether fetched reports count toward the limit) |
 
 ![B3 ripple graph](https://github.com/DMK041218/fixmystreet/blob/assignment_QUEH_QIAN_YU/docs/impact-analysis/22112617/B3_ripple_graph.png?raw=true)
@@ -191,8 +192,9 @@ Items first suggested by the AI are marked **(AI)** in the CIS table and in B4.
 2. That method is called from `Controller/Report/New.pm` line 1130:
    `my %field_errors = $c->cobrand->report_check_for_errors( $c );`
    inside `sub check_for_errors : Private` (line 1125). Because `$c->cobrand` is Baiki on AduanKu, Perl's method resolution runs Baiki's version first.
-3. `check_for_errors` is reached from `Controller/Contact/Enquiry.pm` line 59:
+3. **Level 1:** `check_for_errors` is reached from `Controller/Contact/Enquiry.pm` line 59:
    `$c->go('index', [ 1 ]) unless $c->forward('/report/new/check_for_errors');`
+4. **Level 2:** only if that check passes, the next line (60) runs `$c->forward('/report/new/save_user_and_report');`, which saves the enquiry as a `non_public` Problem row.
 
 So a user who hits the 5-report limit would **also be blocked from sending a general enquiry**. Because enquiries are saved as Problem rows (`non_public`, line 48), they would also use up the user's daily quota. That isn't obvious from the CR at all, and the implementation should exclude enquiries (`non_public`) from both the check and the count.
 
@@ -227,20 +229,14 @@ A second, softer one: `Report/New.pm::check_for_errors` itself is in the SIS, bu
 
   *File: `docs/impact-analysis/22112617/B4_dis_report_import_2.png`: New.pm lines ~400–420, `state => 'partial'` and `$report->insert();`*
 
-- **(AI)** The Open311 fetch job (`Open311/GetServiceRequests.pm`, lines 163–194) inserts Problem rows directly with no validation. Fetched reports would never be blocked, but if they're linked to a user they could still *count* toward that user's daily limit.
-
-  ![B4 dis open311](https://github.com/DMK041218/fixmystreet/blob/assignment_QUEH_QIAN_YU/docs/impact-analysis/22112617/B4_dis_open311.png?raw=true)
-
-  *File: `docs/impact-analysis/22112617/B4_dis_open311.png`: `git grep -n "insert" perllib/Open311/GetServiceRequests.pm`*
-
 - **(AI)** Scripts and fixtures such as `bin/zerotb/import_clinic_list.pl` and `DB/Factories.pm::create_problem` also create Problems directly. They don't run on the live Baiki site, but they could make tests that count reports misleading.
 - Configuration: the limit of 5 might later need to be a config value (`general.yml`) and not hard-coded in Baiki.pm, which would add a config file to the AIS.
 
 ### B5. Effort, risk and tool reflection
 
 **Size of change:**
-- **Modify:** about 5 components (Baiki.pm, ResultSet/Problem.pm, Baiki form template, ms `.po`, report_new.t), plus possibly New.pm
-- **Retest only:** about 8 components (Default.pm path, User.pm, Problem.pm check, report_new, report_new_ajax, Enquiry.pm, report_new_mobile.t, contact tests)
+- **Modify:** 5 components (Baiki.pm, ResultSet/Problem.pm, Baiki form template, ms `.po`, report_new.t), plus possibly New.pm
+- **Retest only:** 12 components (Default.pm path, User.pm, `problem` table, report_new, report_new_ajax, Enquiry.pm, Problem.pm check, save_user_and_report, Open311 create_problems, report_new_mobile.t, contact_enquiry.t, Update.pm)
 
 **Risk: Medium.**
 The code change itself is small and follows an existing pattern (`report_validation` in Rutland/Bromley). But it sits right on the **main report-submission path**, so a bug could stop genuine residents from reporting problems at all. On top of that, two side effects are easy to miss: enquiries being blocked and counted (Enquiry.pm), and the `/import` bypass. The unconfirmed-report question also needs a decision before coding.
