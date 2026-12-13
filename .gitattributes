@@ -3,3 +3,13 @@
 # breaks if they e.g. run vagrant up.
 
 * -text
+
+# Linux containers execute these files even when cloned with Git for Windows.
+/bin/** text eol=lf
+/script/** text eol=lf
+/docker/** text eol=lf
+*.sh text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+/Dockerfile text eol=lf
+/.gitmodules text eol=lf

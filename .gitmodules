@@ -1,6 +1,6 @@
 [submodule "commonlib"]
 	path = commonlib
-	url = git://git.mysociety.org/commonlib
+	url = https://github.com/mysociety/commonlib.git
 [submodule "theme"]
 	path = docs/theme
 	url = https://github.com/mysociety/mysociety-docs-theme

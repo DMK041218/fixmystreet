@@ -1,58 +1,79 @@
-version: '3'
+# Local teaching/development stack. See docs/install/aduanku-setup.md.
+# Separate project name avoids reusing an older Compose database volume.
+name: aduanku
 
 services:
   nginx:
-    image: nginx:1.15.3
+    build:
+      context: .
+      target: web
+    platform: linux/amd64
     depends_on:
-      - fixmystreet
+      fixmystreet:
+        condition: service_healthy
     ports:
-      - "8000:80"
-    volumes:
-      - ./conf/nginx.conf-docker:/etc/nginx/conf.d/default.conf
-    networks:
-      default:
-        aliases:
-          - nginx.svc
+      - "127.0.0.1:8000:80"
+
   fixmystreet:
-    image: fixmystreet/fixmystreet:stable
-    tty: true
+    build:
+      context: .
+      target: application
+    platform: linux/amd64
     depends_on:
-      - postgres
-      - memcached
+      postgres:
+        condition: service_healthy
+      memcached:
+        condition: service_started
     volumes:
-      - ./conf/general.yml-docker:/var/www/fixmystreet/fixmystreet/conf/general.yml
+      - cache:/var/www/fixmystreet/cache
+      - uploads:/var/www/fixmystreet/upload
+      - logs:/var/www/fixmystreet/logs
+      - reports-data:/var/www/fixmystreet/data
     environment:
       POSTGRES_PASSWORD: 'password'
       FMS_DB_HOST: 'postgres.svc'
       FMS_DB_PASS: 'fms'
       FMS_DB_NAME: 'fixmystreet'
       FMS_DB_USER: 'fms'
-      FMS_ROOT: '/var/www/fixmystreet/fixmystreet'
       SUPERUSER_EMAIL: 'superuser@example.org'
       SUPERUSER_PASSWORD: '5up3r53cr3t'
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, 'http://localhost:9000/auth']
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
     networks:
       default:
-        aliases:
-          - fixmystreet.svc
+        aliases: [fixmystreet.svc]
+
   postgres:
-    image: fixmystreet/postgres:9.6-en_GB
-    restart: always
+    image: fixmystreet/postgres:9.6-en_GB@sha256:1b6137b331ac6ca60e0b64c9d1b7d0a26a0d3146ba3342eaae41d7566fb10a7b
+    platform: linux/amd64
     volumes:
       - fixmystreet-pgdata:/var/lib/postgresql/data/pgdata
     environment:
       POSTGRES_PASSWORD: 'password'
       PGDATA: '/var/lib/postgresql/data/pgdata'
+    healthcheck:
+      test: [CMD, pg_isready, -U, postgres]
+      interval: 3s
+      timeout: 3s
+      retries: 40
     networks:
       default:
-        aliases:
-          - postgres.svc
+        aliases: [postgres.svc]
+
   memcached:
-    image: memcached:1.5.10
-    restart: always
+    image: memcached:1.5.10@sha256:7c04000961d15b16c590b7e1201e8e9270a9f9fdacb52448fe11cbf6112ac402
+    platform: linux/amd64
     networks:
       default:
-        aliases:
-          - memcached.svc
+        aliases: [memcached.svc]
 
 volumes:
   fixmystreet-pgdata:
+  cache:
+  uploads:
+  logs:
+  reports-data:

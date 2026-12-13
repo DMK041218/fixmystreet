@@ -1,0 +1,62 @@
+name: AduanKu setup
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-checkout:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Fetch locked commonlib over HTTPS with LF checkout
+        run: git -c core.autocrlf=false submodule update --init commonlib
+      - name: Check Linux entry scripts after Windows checkout
+        shell: python
+        run: |
+          from pathlib import Path
+          paths = ["docker/entrypoint.sh", "script/server", "bin/cron-wrapper",
+                   "bin/update-schema", "bin/update-all-reports", "bin/createsuperuser",
+                   "bin/make_css", "commonlib/bin/gettext-makemo"]
+          for name in paths:
+              data = Path(name).read_bytes()
+              assert b"\r\n" not in data, f"CRLF in {name}"
+          assert "git://" not in Path(".gitmodules").read_text()
+
+  linux-runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Fetch locked commonlib
+        run: git -c core.autocrlf=false submodule update --init commonlib
+      - name: Validate and start a fresh stack
+        run: |
+          docker compose config --quiet
+          docker compose up --build -d --wait --wait-timeout 600
+      - name: Check HTTP, CSS and PostgreSQL
+        run: |
+          curl --fail --retry 5 --retry-delay 3 http://localhost:8000/ -o /tmp/home.html
+          grep -q AduanKu /tmp/home.html
+          curl --fail http://localhost:8000/auth -o /dev/null
+          curl --fail http://localhost:8000/cobrands/baiki/layout.css -o /dev/null
+          docker compose exec -T -u fms fixmystreet psql -h postgres.svc fixmystreet -v ON_ERROR_STOP=1 -c "SELECT COUNT(*) FROM problem"
+          docker compose exec -T -u fms fixmystreet psql -h postgres.svc fixmystreet -v ON_ERROR_STOP=1 -c "CREATE TABLE setup_probe (id integer PRIMARY KEY); INSERT INTO setup_probe VALUES (404)"
+      - name: Recreate containers and verify persistent data
+        run: |
+          docker compose down
+          docker compose up -d --wait --wait-timeout 600
+          docker compose exec -T -u fms fixmystreet psql -h postgres.svc fixmystreet -Atc "SELECT id FROM setup_probe" | grep -qx 404
+          curl --fail http://localhost:8000/auth -o /dev/null
+      - name: Diagnostics
+        if: always()
+        run: |
+          docker compose ps -a
+          docker compose logs --no-color --tail=150
+      - name: Remove disposable CI stack
+        if: always()
+        run: docker compose down --volumes
