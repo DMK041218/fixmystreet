@@ -204,32 +204,18 @@ base for your own user crontab.
 
 ### Deployment
 
-For <a href="{{ "/glossary/#production" | relative_url }}" class="glossary__link">production</a>
-use of FixMyStreet, we suggest you use Apache or nginx, with either FastCGI
-or Plack/PSGI.
+> **Recommended:** For running AduanKu / FixMyStreet locally or in containerised environments, use the [Docker installation guide]({{ "/install/docker/" | relative_url }}) (`docker compose up --build`) instead of legacy manual FastCGI setups.
 
-#### Apache
+For legacy bare-metal <a href="{{ "/glossary/#production" | relative_url }}" class="glossary__link">production</a> deployments without Docker, run FixMyStreet behind nginx or Apache using Plack/PSGI (`app.psgi`) rather than FastCGI.
 
-There is an example Apache vhost configuration file in
-`conf/apache-vhost.conf.example` and `conf/httpd.conf-example`, which contain a
-sample configuration and the required redirect rules.
+#### nginx (Docker & Bare-Metal)
 
-The sample configuration will need the following modules enabled:
+- **Docker (recommended)**: `docker-compose.yml` mounts `conf/nginx.conf-docker` into an `nginx:1.15.3` container and proxies requests directly to `http://fixmystreet.svc:9000`. See [Docker installation]({{ "/install/docker/" | relative_url }}).
+- **Bare-metal**: An example nginx configuration is provided in `conf/nginx.conf.example`. Run the Catalyst/PSGI application service separately (for example via `conf/systemd.example` or `conf/sysvinit.example`).
 
-* mod_rewrite
-* mod_proxy
-* mod_expires
-* mod_fastcgi
+#### Apache (Legacy)
 
-For most Linux distributions you should be able to install these using the
-distribution's packaging system.
-
-#### nginx
-
-There is an example nginx configuration in `conf/nginx.conf.example`. With
-nginx, you need to run the application service separately - the
-`conf/sysvinit.example` or `conf/systemd.example` files are example scripts you
-could use to run it as a daemon.
+Example Apache virtual host files remain in `conf/apache-vhost.conf.example` and `conf/httpd.conf-example` for reference (`mod_rewrite`, `mod_proxy`, `mod_expires`). Legacy `mod_fastcgi` setups are deprecated in favour of Docker or Plack/PSGI (`app.psgi`).
 
 #### Check it's working
 

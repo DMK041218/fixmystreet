@@ -1,9 +1,10 @@
-# An example configuration for running FixMyStreet under nginx.  You
-# will also need to set up the FixMyStreet Catalyst FastCGI backend.
-# An example sysvinit script to help with this is shown given in the file
-# sysvinit-catalyst-fastcgi.example in this directory.
+# Nginx reverse proxy configuration for running AduanKu / FixMyStreet
+# with Docker Compose (docker-compose.yml).
 #
-# See our installation help at https://fixmystreet.org/
+# Proxies application requests to the fixmystreet container on port 9000
+# (http://fixmystreet.svc:9000) and /mapit requests to mapit.mysociety.org.
+#
+# See docs/install/docker.md for Docker setup instructions.
 
 server {
 

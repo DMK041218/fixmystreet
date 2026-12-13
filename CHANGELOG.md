@@ -1,6 +1,11 @@
 ## Releases
 
 * Unreleased
+    - AduanKu documentation and developer workflow improvements:
+        - Documented AduanKu, its relationship with the upstream FixMyStreet Platform, the `baiki` cobrand/report-sender layer (`FixMyStreet::Cobrand::Baiki`, `FixMyStreet::SendReport::Baiki`, `templates/web/baiki/`, `templates/email/baiki/`, `web/cobrands/baiki/`), and key differences from the core in `README.md`.
+        - Added a Mermaid system architecture diagram in `README.md` depicting the actual Docker Compose stack (`nginx`, `fixmystreet` Catalyst monolith + `baiki` layer, `postgres`, `memcached`) and external integrations.
+        - Replaced legacy FastCGI deployment references with verified Docker Compose installation, configuration, and troubleshooting instructions in `docs/install/docker.md`, `docs/install/manual-install.md`, `docs/install/index.md`, and `conf/nginx.conf-docker`.
+        - Updated the GitHub pull request template (`.github/pull_request_template.md`) with documentation, README, changelog, architecture diagram, testing, and installation verification checkboxes.
     - Front end improvements:
         - Improved 403 message, especially for private reports. #2511
         - Mobile users can now filter the pins on the `/around` map view. #2366
