@@ -1,0 +1,27 @@
+# Baiki drift check
+# Runs bin/check-baiki-drift so that GitHub shows a red cross when the
+# AduanKu (Baiki) templates drift out of step with the FixMyStreet core and a green tick when they match.
+
+
+name: Baiki drift check
+
+on:
+  push:                    # every push, on any branch
+  pull_request:            # every pull request
+  schedule:
+    - cron: "0 1 * * 1"    # every Monday 01:00 UTC (09:00 Malaysia time)
+  workflow_dispatch:       # lets us run it by hand from the Actions tab
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Compare Baiki templates with the core
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v5
+
+      - name: Run the Baiki drift check
+        run: python3 bin/check-baiki-drift
