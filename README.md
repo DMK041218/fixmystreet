@@ -1,4 +1,4 @@
-# Welcome to FixMyStreet Platform
+# Welcome to FixMyStreet Platform!
 
 FixMyStreet Platform is an open source project to help people run websites for
 reporting common street problems such as potholes and broken street lights to
