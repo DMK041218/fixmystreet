@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""
+Baiki drift check for the AduanKu (Baiki) cobrand.
+
+The Baiki templates were written for an older FixMyStreet core and were not
+updated when the core moved to v2.6, so they drifted out of step with it.
+This script catches that drift. It checks two things:
+
+  1. Report form: every hidden field the base (core) report form sends must
+     also be in the Baiki report form, filled from the same template variable.
+     This catches a missing CSRF token field and the old
+     short_latitude/short_longitude values.
+
+  2. Static files: every local JS, CSS or image file that a Baiki template
+     loads must exist under web/. This catches links that return 404.
+
+Usage (from the repository root):
+    python3 bin/check-baiki-drift
+
+Exit code 0 means no drift was found, 1 means at least one check failed.
+GitHub Actions uses the exit code to show a green tick or a red cross.
+"""
+
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+BASE = ROOT / "templates" / "web" / "base"
+BAIKI = ROOT / "templates" / "web" / "baiki"
+WEB = ROOT / "web"
+MONIKER = "baiki"
+
+# Baiki templates whose form must send the same hidden fields as the base template at the same path. Add more paths here if more forms are fixed.
+FORM_TEMPLATES = [
+    "report/new/fill_in_details.html",
+]
+
+# Baiki templates whose linked JS, CSS and image files must exist under web/. These are the header and photo templates named in our Tutorial 5 finding.
+ASSET_TEMPLATES = [
+    "header.html",
+    "report/photo-js.html",
+]
+
+HIDDEN_INPUT = re.compile(r"<input\b[^>]*\btype=\"hidden\"[^>]*>", re.I)
+ATTR = re.compile(r"\b(name|value)=\"([^\"]*)\"", re.I)
+VERSION_CALL = re.compile(r"version\(([^)]*)\)")
+LITERAL_LINK = re.compile(r"\b(?:src|href)=\"(/[^/\"][^\"]*)\"", re.I)
+ASSET_EXT = (".js", ".css", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".ico")
+
+
+def read(path):
+    return path.read_text(encoding="utf-8", errors="replace")
+
+
+def hidden_fields(text):
+    """Return {field name: value expression} for the hidden inputs in a template."""
+    fields = {}
+    for tag in HIDDEN_INPUT.findall(text):
+        attrs = {k.lower(): v for k, v in ATTR.findall(tag)}
+        if "name" in attrs:
+            # Normalise spacing inside [% ... %] so "[%x%]" equals "[% x %]".
+            value = re.sub(r"\s+", " ", attrs.get("value", "")).strip()
+            fields[attrs["name"]] = value
+    return fields
+
+
+def check_forms(failures):
+    for rel in FORM_TEMPLATES:
+        base_file, baiki_file = BASE / rel, BAIKI / rel
+        if not baiki_file.exists():
+            continue  # Baiki does not override it, so it uses the base form.
+        base_fields = hidden_fields(read(base_file))
+        baiki_fields = hidden_fields(read(baiki_file))
+        for name, base_value in base_fields.items():
+            if name not in baiki_fields:
+                failures.append(
+                    f"{rel}: hidden field '{name}' is in the base form but missing "
+                    f"from the Baiki form (base sends value=\"{base_value}\")"
+                )
+            elif baiki_fields[name] != base_value:
+                failures.append(
+                    f"{rel}: hidden field '{name}' uses value=\"{baiki_fields[name]}\" "
+                    f"but the base form uses value=\"{base_value}\""
+                )
+
+
+def version_path(argument):
+    """Turn the argument of [% version(...) %] into a path, e.g.
+    '/cobrands/' _ c.cobrand.moniker _ '/base.css' -> /cobrands/baiki/base.css"""
+    parts = []
+    # Tokens are quoted strings or variable names; a lone _ joins them.
+    tokens = re.findall(r"'[^']*'|\"[^\"]*\"|[A-Za-z0-9_.]+", argument)
+    for piece in tokens:
+        if piece == "_":
+            continue
+        if piece in ("c.cobrand.moniker", "cobrand.moniker"):
+            parts.append(MONIKER)
+        elif len(piece) >= 2 and piece[0] == piece[-1] and piece[0] in "'\"":
+            parts.append(piece[1:-1])
+        else:
+            return None  # Built from a variable we cannot resolve, skip it.
+    return "".join(parts)
+
+
+def asset_links(text):
+    links = []
+    for argument in VERSION_CALL.findall(text):
+        path = version_path(argument)
+        if path:
+            links.append(path)
+    for path in LITERAL_LINK.findall(text):
+        if "[%" not in path:  # Skip paths built at runtime, e.g. /photo/[% id %]
+            links.append(path)
+    return [p.split("?")[0] for p in links if p.split("?")[0].lower().endswith(ASSET_EXT)]
+
+
+def check_assets(failures):
+    for rel in ASSET_TEMPLATES:
+        template = BAIKI / rel
+        if not template.exists():
+            continue
+        for link in asset_links(read(template)):
+            if not (WEB / link.lstrip("/")).exists():
+                failures.append(f"{rel}: loads {link}, but web{link} does not exist (404)")
+
+
+
+def main():
+    failures = []
+    check_forms(failures)
+    check_assets(failures)
+
+
+    print("Baiki drift check")
+    print("  report form fields compared with base: " + ", ".join(FORM_TEMPLATES))
+    print("  linked files checked in: " + ", ".join(ASSET_TEMPLATES))
+    print()
+    if failures:
+        for failure in failures:
+            print("FAIL " + failure)
+        print()
+        print(f"{len(failures)} problem(s) found: the Baiki layer has drifted from the core.")
+        return 1
+    print("OK: no drift found. The Baiki report form matches the base form and every linked file exists.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
