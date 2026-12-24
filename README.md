@@ -18,6 +18,10 @@ Platform is now at version 2.6; see CHANGELOG.md for a version history.
 
 ## Installation
 
+For the Group 404 AduanKu Docker setup (including Windows), see
+[the setup guide](docs/install/aduanku-setup.md).
+
+
 We've been working hard to make the FixMyStreet Platform easy to install and
 re-use in other countries - please see our site at <https://fixmystreet.org/>
 for help and documentation in installing the FixMyStreet Platform.

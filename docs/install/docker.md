@@ -5,6 +5,9 @@ title: Docker
 
 # FixMyStreet with Docker
 
+For this AduanKu fork, use [the reproducible setup guide](aduanku-setup.md).
+The upstream examples below describe the original public-image setup.
+
 <p class="lead">
   You can use Docker and Docker Compose to get up and running quickly
   with FixMyStreet.
