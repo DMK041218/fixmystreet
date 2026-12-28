@@ -41,3 +41,37 @@ doesn’t fix it, put “connect/connects/connected to #NNN” in the details.
 New PRs from collaborators will appear in Reviewing, and new PRs from
 non-collaborators will appear in Current (so that they are hopefully seen and
 triaged quickly).
+
+AduanKu (this fork)
+-------------------
+
+This fork runs AduanKu, the `baiki` cobrand. For AduanKu changes, follow this
+section; where it differs from the advice above, this section applies. See
+[the README](README.md#aduanku-baiki-cobrand) for where the code lives and who
+maintains it.
+
+### Reporting a problem
+
+Search the [open issues](https://github.com/DMK041218/fixmystreet/issues)
+first. If the problem is not there, open a new issue with the **AduanKu bug**
+template. Issues are public, so leave out personal details.
+
+### Making a change
+
+1. Create a branch from `master` in this repository, or in your own fork of it.
+2. Start commit messages for AduanKu changes with `[Baiki]`.
+3. The templates in `templates/web/baiki/` override those with the same path in
+   `templates/web/base/`. If you change either one, compare the two and carry
+   over anything the Baiki copy needs.
+4. Run the checks:
+
+       python3 bin/check-baiki-drift
+       bin/run-tests t/cobrand/baiki.t
+
+5. Open a pull request. Set the base repository to `DMK041218/fixmystreet` and
+   the base branch to `master`, because GitHub may select
+   `mysociety/fixmystreet` by default.
+
+The drift check only covers the report form’s hidden fields and the files loaded
+by the header and photo templates. A passing check does not replace comparing
+the templates yourself.
