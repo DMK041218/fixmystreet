@@ -66,7 +66,7 @@ template. Issues are public, so leave out personal details.
 4. Run the checks:
 
        python3 bin/check-baiki-drift
-       prove -l t/cobrand/baiki.t
+       bin/run-tests t/cobrand/baiki.t
 
 5. Open a pull request. Set the base repository to `DMK041218/fixmystreet` and
    the base branch to `master`, because GitHub may select
