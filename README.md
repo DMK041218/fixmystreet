@@ -97,3 +97,15 @@ The Baiki templates override the core templates in `templates/web/base/`. When a
 | Overall checking, this README | Ajwad bin Mohd Tahrir | @AjwadTahrir |
 
 To report an AduanKu problem, open an issue with the **AduanKu bug** template.
+### Maintenance work (WIF3005, Dec 2026)
+
+| Task | Owner | Pull request | Status |
+| --- | --- | --- | --- |
+| Fix the report form (CSRF token, latitude/longitude) | Saiket Das | [#10](https://github.com/DMK041218/fixmystreet/pull/10) | Open |
+| Fix missing JS files (header, photo viewer) | Heng Wen Yang | [#11](https://github.com/DMK041218/fixmystreet/pull/11) | Merged |
+| Automated test: Baiki report is saved | Aqil Amani bin Misni | [#9](https://github.com/DMK041218/fixmystreet/pull/9) | Open |
+| Drift check (GitHub Actions) | Queh Qian Yu | [#12](https://github.com/DMK041218/fixmystreet/pull/12) | Open |
+| Upstream tracking (`UPSTREAM.md`) | Aznur anak Jitwil @ Jikuil | – | Not started |
+| Issue template and contributing guide | Aimaan Junaaid bin Mohamed Arsad | – | Not started |
+| CODEOWNERS and branch protection | Dong Mingkang | – | Not started |
+| README AduanKu and Maintainers section | Ajwad bin Mohd Tahrir | [0037a5b](https://github.com/DMK041218/fixmystreet/commit/0037a5bf862b709e0366e210eb6ae37a8e1399cb) | Done |
