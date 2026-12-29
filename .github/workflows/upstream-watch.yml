@@ -1,0 +1,33 @@
+name: Monthly Upstream Watch
+
+on:
+  schedule:
+    - cron: '0 0 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  upstream-check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Create upstream review reminder
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh issue create \
+            --title "Monthly upstream review" \
+            --body "Review upstream changes from https://github.com/mysociety/fixmystreet.
+
+          Tasks:
+          - Check releases since the previous review.
+          - Identify security fixes.
+          - Identify important bug fixes.
+          - Review compatibility with Baiki templates.
+          - Update UPSTREAM.md with findings.
+
+          Do not merge upstream changes automatically."
